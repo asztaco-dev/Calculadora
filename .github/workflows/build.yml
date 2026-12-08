@@ -14,34 +14,28 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Get Date
-        id: get-date
-        run: |
-          echo "date=$(date -u +'%Y%m%d')" >> "$GITHUB_OUTPUT"
-        shell: bash
-
-      - name: Cache Buildozer global directory
+      - name: Preparar caché
         uses: actions/cache@v4
         with:
           path: .buildozer_global
-          key: buildozer-global-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
-      - name: Cache Buildozer directory
-        uses: actions/cache@v4
-        with:
-          path: .buildozer
-          key: ${{ runner.os }}-${{ steps.get-date.outputs.date }}-${{ hashFiles('buildozer.spec') }}
+      - name: Descargar imagen oficial Buildozer
+        run: docker pull ghcr.io/kivy/buildozer:latest
 
-      - name: Build with Buildozer
-        uses: ArtemSBulgakov/buildozer-action@v1
-        id: buildozer
-        with:
-          workdir: .
-          buildozer_version: stable
-          command: buildozer android debug
+      - name: Compilar APK con Buildozer
+        run: |
+          mkdir -p .buildozer_global
 
-      - name: Upload artifacts
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/home/user/hostcwd" \
+            -v "$GITHUB_WORKSPACE/.buildozer_global:/home/user/.buildozer" \
+            ghcr.io/kivy/buildozer:latest \
+            android debug
+
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: calculadora-apk
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: bin/*.apk
+          if-no-files-found: error
