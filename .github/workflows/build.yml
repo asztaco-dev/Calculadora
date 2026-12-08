@@ -36,8 +36,9 @@ jobs:
         uses: ArtemSBulgakov/buildozer-action@v1
         id: buildozer
         with:
-          command: buildozer android debug
+          workdir: .
           buildozer_version: stable
+          command: buildozer android debug
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
