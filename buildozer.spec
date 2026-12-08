@@ -10,7 +10,7 @@ source.include_exts = py,png,jpg,kv,atlas
 
 version = 0.1
 
-requirements = python3==3.10.11,hostpython3==3.10.11,kivy==2.3.1,pillow
+requirements = python3,kivy==2.3.1,pillow
 
 presplash.filename = %(source.dir)s/calcu.png
 icon.filename = %(source.dir)s/calcu.png
@@ -20,8 +20,9 @@ fullscreen = 0
 
 android.api = 35
 android.minapi = 23
-android.ndk = 27c
-android.build_tools_version = 35.0.0
+android.ndk = 28c
+
+android.skip_update = True
 
 android.archs = arm64-v8a, armeabi-v7a
 
