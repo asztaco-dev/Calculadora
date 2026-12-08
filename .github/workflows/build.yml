@@ -1,13 +1,15 @@
 
-name: CI
+name: Conversion to APK
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
   build:
+    name: Generar APK
     runs-on: ubuntu-22.04
 
     steps:
@@ -17,58 +19,28 @@ jobs:
       - name: Preparar caché
         uses: actions/cache@v4
         with:
-          path: .buildozer_global
+          path: |
+            .buildozer
+            .buildozer_global
           key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
             buildozer-${{ runner.os }}-
 
       - name: Descargar imagen oficial Buildozer
-        run: docker pull ghcr.io/kivy/buildozer:latest
+        run: |
+          docker pull ghcr.io/kivy/buildozer:latest
 
       - name: Instalar Android Build Tools y AIDL
         run: |
           mkdir -p .buildozer_global
 
           docker run --rm \
+            --entrypoint /bin/bash \
             -v "$GITHUB_WORKSPACE:/home/user/hostcwd" \
             -v "$GITHUB_WORKSPACE/.buildozer_global:/home/user/.buildozer" \
             -w /home/user/hostcwd \
             ghcr.io/kivy/buildozer:latest \
-            bash -lc '
-              set -e
-
-              SDK="$HOME/.buildozer/android/platform/android-sdk"
-              SDKMANAGER="$SDK/tools/bin/sdkmanager"
-
-              if [ ! -x "$SDKMANAGER" ]; then
-                echo "ERROR: No se encontró sdkmanager"
-                find "$HOME/.buildozer/android" -name sdkmanager
-                exit 1
-              fi
-
-              yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses
-
-              "$SDKMANAGER" --sdk_root="$SDK" \
-                "platform-tools" \
-                "platforms;android-35" \
-                "build-tools;35.0.0"
-
-              if [ ! -x "$SDK/build-tools/35.0.0/aidl" ]; then
-                echo "ERROR: AIDL no está instalado"
-                exit 1
-              fi
-
-              echo "AIDL instalado correctamente"
-            '
-
-      - name: Compilar APK con Buildozer
-        run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/home/user/hostcwd" \
-            -v "$GITHUB_WORKSPACE/.buildozer_global:/home/user/.buildozer" \
-            -w /home/user/hostcwd \
-            ghcr.io/kivy/buildozer:latest \
-            android debug
+            -lc "buildozer android debug"
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
@@ -76,3 +48,4 @@ jobs:
           name: calculadora-apk
           path: bin/*.apk
           if-no-files-found: error
+          retention-days: 7
