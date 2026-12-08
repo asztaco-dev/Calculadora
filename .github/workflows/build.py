@@ -34,3 +34,9 @@ jobs:
         with:
           command: buildozer android debug
           buildozer_version: stable
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v2
+        with:
+          name: package
+          path: ${{ steps.buildozer.outputs.filename }}
