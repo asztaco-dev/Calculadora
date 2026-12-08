@@ -16,7 +16,7 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Preparar caché
+      - name: Preparar cache
         uses: actions/cache@v4
         with:
           path: |
@@ -26,20 +26,68 @@ jobs:
           restore-keys: |
             buildozer-${{ runner.os }}-
 
-      - name: Descargar imagen oficial Buildozer
+      - name: Descargar imagen Buildozer
         run: |
           docker pull ghcr.io/kivy/buildozer:latest
 
-      - name: Preparar directorio
+      - name: Preparar Android SDK y AIDL
         run: |
           mkdir -p .buildozer_global
+
+          docker run --rm \
+            --entrypoint /bin/bash \
+            -v "$GITHUB_WORKSPACE:/home/user/hostcwd" \
+            -v "$GITHUB_WORKSPACE/.buildozer_global:/root/.buildozer" \
+            -w /home/user/hostcwd \
+            ghcr.io/kivy/buildozer:latest \
+            -lc '
+              set -e
+
+              SDK=/root/.buildozer/android/platform/android-sdk
+
+              mkdir -p "$SDK/cmdline-tools"
+
+              if [ ! -f "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+                cd "$SDK/cmdline-tools"
+
+                curl -fL \
+                  https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+                  -o tools.zip
+
+                mkdir -p temp
+                unzip -q tools.zip -d temp
+                mv temp/cmdline-tools latest
+                rm -rf temp tools.zip
+              fi
+
+              mkdir -p "$SDK/tools/bin"
+
+              ln -sf \
+                "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+                "$SDK/tools/bin/sdkmanager"
+
+              yes | "$SDK/tools/bin/sdkmanager" \
+                --sdk_root="$SDK" --licenses || true
+
+              yes | "$SDK/tools/bin/sdkmanager" \
+                --sdk_root="$SDK" \
+                "platform-tools" \
+                "platforms;android-35" \
+                "build-tools;35.0.0"
+
+              echo "Comprobando AIDL..."
+
+              test -x "$SDK/build-tools/35.0.0/aidl"
+
+              echo "AIDL instalado correctamente"
+            '
 
       - name: Compilar APK con Buildozer
         run: |
           docker run --rm \
             --entrypoint /bin/bash \
             -v "$GITHUB_WORKSPACE:/home/user/hostcwd" \
-            -v "$GITHUB_WORKSPACE/.buildozer_global:/home/user/.buildozer" \
+            -v "$GITHUB_WORKSPACE/.buildozer_global:/root/.buildozer" \
             -w /home/user/hostcwd \
             ghcr.io/kivy/buildozer:latest \
             -lc "yes | buildozer android debug"
